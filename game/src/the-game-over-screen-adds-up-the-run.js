@@ -1,0 +1,83 @@
+// Game over: the score, the rank it earned, four numbers from the run, and one key to go again.
+// Behind them the run's last moment hangs frozen, moved so the moth sits clear of the words: under a
+// dawn sky if it lasted the night, under a burning one if the lamp got it. Only what matters to the
+// ending is left in that picture: the moth, and whatever was burning.
+import { drawDawn, drawGarden, drawLamp, drawSky } from './the-lamp-and-the-night-garden.js';
+import { drawFlight } from './everything-in-the-sky-is-drawn-at-its-true-size.js';
+import { DANGERS } from './every-danger-the-lamp-throws.js';
+import { LAMP } from './the-arena.js';
+import { drawLogoWord } from './the-title-tells-you-what-a-skim-does.js';
+import { wordWidth, writeWord } from './neon-letters-are-bent-from-tubes.js';
+import { WING_STAGES, wingStage } from './skimming-a-beam-grows-your-wings.js';
+import { drawCall, withCommas } from './the-hud-shows-score-clock-heat-and-charge.js';
+import { secondsLeft } from './sixty-seconds-end-the-run.js';
+import { rankFor } from './your-score-names-your-moth.js';
+
+export function verdict(night) {
+  if (night.over === 'dawn') {
+    return `${night.hearts} ${night.hearts === 1 ? 'HEART' : 'HEARTS'} LEFT AT DAWN PAID ${withCommas(night.heartPay)}`;
+  }
+  return `THE LAMP GOT YOU WITH ${Math.ceil(secondsLeft(night))} SECONDS LEFT`;
+}
+
+/** Where the frozen moth is brought to on the screen, and how much closer the camera is. */
+const FROZEN = { x: 965, y: 370, zoom: 1.6 };
+
+/** The last moment without its warnings, gifts and loose gold: nothing is about to happen any more, and
+ *  nothing is left to gather, so neither may float behind the words. */
+function lastMoment(night) {
+  const burning = night.dangers.filter((danger) => DANGERS[danger.kind].isLive(danger));
+  return { ...night, dangers: burning, gifts: [], gold: [] };
+}
+
+export function drawOverScene(ctx, night, fx) {
+  const { x, y, zoom } = FROZEN;
+  const dawn = night.over === 'dawn';
+  const lamp = { x: x + (LAMP.x - night.moth.x) * zoom, y: y + (LAMP.y - night.moth.y) * zoom };
+  if (dawn) drawDawn(ctx, night.time);
+  else drawSky(ctx, { ...lamp, heat: 5, clock: night.time, rays: 0.06 });
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-night.moth.x, -night.moth.y);
+  drawLamp(ctx, { ...LAMP, clock: night.time, rings: 2, glow: 0.42 });
+  drawFlight(ctx, lastMoment(night), fx);
+  ctx.restore();
+  drawGarden(ctx, { tall: 130, clock: night.time });
+}
+
+export function drawOverWords(ctx, night, clock, best, isBest) {
+  const rank = rankFor(night.score);
+  const veil = ctx.createLinearGradient(0, 0, 760, 0);
+  veil.addColorStop(0, 'rgba(4,4,22,0.85)');
+  veil.addColorStop(0.75, 'rgba(4,4,22,0.5)');
+  veil.addColorStop(1, 'rgba(4,4,22,0)');
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, 760, 800);
+  drawLogoWord(ctx, 'GAME OVER', 60, 56, 68, ['#ff5a1f', '#fff0a0', '#ff4a24', '#7a1408']);
+  writeWord(ctx, isBest ? 'NEW BEST SCORE' : `SCORE · BEST ${withCommas(best)}`, 56, 186, 24, { color: isBest ? '#ffe14d' : '#8fc7ff', weight: 0.18, glow: 0.1 });
+  writeWord(ctx, withCommas(night.score), 56, 232, 88, { color: '#ffffff', weight: 0.18, glow: 0.2 });
+  writeWord(ctx, `RANK ${rank.place}: ${rank.name}`, 56, 362, 32, { color: '#8ff4ff', weight: 0.19 });
+  if (rank.next) writeWord(ctx, `${withCommas(rank.next.from - night.score)} MORE FOR ${rank.next.name}`, 56, 414, 18, { color: '#cfe6ff', glow: 0 });
+  const facts = [['SKIMS', night.skims], ['BEST COMBO', `×${night.bestCombo}`], ['NOVAS', night.novas], ['WINGS', `${wingStage(night.skims)}/${WING_STAGES}`]];
+  let x = 56;
+  for (const [label, value] of facts) {
+    writeWord(ctx, String(value), x, 468, 40, { color: '#ffe14d', weight: 0.19, glow: 0.1 });
+    writeWord(ctx, label, x, 526, 16, { color: '#cfe6ff', glow: 0 });
+    x += Math.max(wordWidth(label, 16), wordWidth(String(value), 40)) + 52;
+  }
+  drawRetry(ctx, clock);
+  drawCall(ctx, verdict(night), 726, 40);
+}
+
+function drawRetry(ctx, clock) {
+  const pulse = 0.5 + 0.5 * Math.sin(clock * 4);
+  ctx.beginPath();
+  ctx.roundRect(56, 590, 610, 82, 41);
+  ctx.fillStyle = '#ffe14d';
+  ctx.fill();
+  ctx.strokeStyle = `rgba(255,225,77,${0.2 + 0.25 * pulse})`;
+  ctx.lineWidth = 14;
+  ctx.stroke();
+  writeWord(ctx, 'SPACE: FLY AGAIN', 361, 615, 32, { color: '#1a0a2e', align: 'center', weight: 0.2, glow: 0 });
+}

@@ -1,0 +1,41 @@
+{
+  "seconds": 60,
+  "phases": 5,
+  "hazards": 8,
+  "wingStages": 7,
+  "pickups": 3,
+  "combo": 12,
+  "ranks": 5,
+  "names": {
+    "phases": [
+      "DUSK",
+      "FLICKER",
+      "CROSSFIRE",
+      "WHITE HEAT",
+      "LAST LIGHT"
+    ],
+    "hazards": [
+      "lance",
+      "sweep",
+      "halo",
+      "spiral",
+      "flare",
+      "comet",
+      "shutters",
+      "wire"
+    ],
+    "pickups": [
+      "nectar",
+      "dew",
+      "blossom"
+    ],
+    "ranks": [
+      "DUST MOTH",
+      "LAMP MOTH",
+      "HAWK MOTH",
+      "COMET MOTH",
+      "NOVA MOTH"
+    ]
+  },
+  "provenBy": "240 scripted runs over seeds 1-80"
+}
