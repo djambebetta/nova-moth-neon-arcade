@@ -10,14 +10,19 @@ const SKIES = [
   ['#64122e', '#260a32', '#090412'],
 ];
 
-/** In a run the sky is a near-black plum: red stands out on it, and so does a cyan moth. */
+/** In a run the sky glows violet, a colour no danger, prize or wing has, so red, yellow, green and cyan
+ *  all stand out on it. It warms from blue-violet to magenta-violet as the heat climbs. */
 export const RUN_SKIES = [
-  ['#1a1240', '#0e0b28', '#050512'],
-  ['#1e123d', '#100b28', '#060512'],
-  ['#22113a', '#120a27', '#060411'],
-  ['#271138', '#140a26', '#070410'],
-  ['#2d1035', '#170a25', '#080410'],
+  ['#4f46d8', '#2b2a96', '#151458'],
+  ['#5a40d4', '#322898', '#181459'],
+  ['#653bce', '#392598', '#1b1359'],
+  ['#7236c8', '#422396', '#1f1258'],
+  ['#8432be', '#4c218e', '#241154'],
 ];
+
+/** The colours of the light that fans out of the lamp, from the glass outwards. */
+const EMBER_FAN = ['255,120,50', '255,60,80', '255,40,120'];
+export const RUN_FAN = ['190,130,255', '140,110,255', '100,100,255'];
 
 /** The same small scatter every time: a number from 0 to 1 for each index. */
 function speck(i) {
@@ -25,7 +30,7 @@ function speck(i) {
   return v - Math.floor(v);
 }
 
-export function drawSky(ctx, { x, y, heat, clock, rays = 0.05, stars = 90, skies = SKIES, width = 1280, height = 800 }) {
+export function drawSky(ctx, { x, y, heat, clock, rays = 0.05, stars = 90, skies = SKIES, fan = EMBER_FAN, width = 1280, height = 800 }) {
   const [near, mid, far] = skies[heat - 1];
   const sky = ctx.createRadialGradient(x, y, 20, x, y, 860);
   sky.addColorStop(0, near);
@@ -35,11 +40,9 @@ export function drawSky(ctx, { x, y, heat, clock, rays = 0.05, stars = 90, skies
   ctx.fillRect(0, 0, width, height);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const fan = ctx.createRadialGradient(x, y, 60, x, y, 1150);
-  fan.addColorStop(0, `rgba(255,120,50,${rays * 2.6})`);
-  fan.addColorStop(0.5, `rgba(255,60,80,${rays})`);
-  fan.addColorStop(1, 'rgba(255,40,120,0)');
-  ctx.fillStyle = fan;
+  const light = ctx.createRadialGradient(x, y, 60, x, y, 1150);
+  fan.forEach((rgb, i) => light.addColorStop(i / 2, `rgba(${rgb},${rays * [2.6, 1, 0][i]})`));
+  ctx.fillStyle = light;
   ctx.beginPath();
   for (let i = 0; i < 18; i += 1) {
     const a = (i / 18) * TAU + clock * 0.03;
@@ -77,8 +80,8 @@ export function drawDawn(ctx, clock, width = 1280, height = 800) {
 }
 
 const BLAZING = ['#fffdf0', '#ffe9a0', '#ff9a3a', '#ff4b2a'];
-/** Turned down for a run: an ember-orange globe that never outshines the moth. */
-const SMOULDERING = ['#ffb25a', '#f47a30', '#c8401f', '#8a1f1c'];
+/** Turned down for a run: a red-orange globe that never outshines the moth and never looks like points. */
+const SMOULDERING = ['#ffd27a', '#ff8a34', '#f4401f', '#b81a20'];
 
 export function drawLamp(ctx, { x, y, r, clock, rings = 3, glow = 0.75, dim = false }) {
   ctx.save();

@@ -2,7 +2,7 @@
 // circle is how far the wings skim and gather, the white fur is the part that burns. One colour means
 // one thing: cyan and white is you, red hurts, yellow is points, green is there to pick up.
 import { LAMP } from './the-arena.js';
-import { RUN_SKIES, drawGarden, drawLamp, drawSky } from './the-lamp-and-the-night-garden.js';
+import { RUN_FAN, RUN_SKIES, drawGarden, drawLamp, drawSky } from './the-lamp-and-the-night-garden.js';
 import { drawMoth } from './the-moth-is-drawn-by-its-wing-stage.js';
 import { drawBounds, drawDangers } from './beams-glow-and-warnings-are-dashed.js';
 import { drawGlint, drawSparks, drawTrail } from './sparks-fly-off-every-skim.js';
@@ -13,15 +13,18 @@ import { FULL_CHARGE } from './skims-charge-the-nova.js';
 import { heatAt } from './the-night-burns-hotter-in-five-phases.js';
 
 const TAU = Math.PI * 2;
+/** How far the moth's glow spreads, in wing reaches. */
+const GLOW = 1.5;
 
 export function drawRun(ctx, night, fx) {
   const heat = heatAt(night.time);
   ctx.save();
   if (fx.shake > 0) ctx.translate(Math.sin(fx.shake * 90) * fx.shake * 22, Math.cos(fx.shake * 71) * fx.shake * 16);
-  // No light fan and few stars in a run: only what burns, warns or pays may catch the eye.
-  drawSky(ctx, { x: LAMP.x, y: LAMP.y, heat, clock: night.time, rays: 0, stars: 26, skies: RUN_SKIES });
-  drawGarden(ctx, { tall: 95, clock: night.time, bloom: 0.4 });
+  // The fan stays soft and in the sky's own violet: only what burns, warns or pays may catch the eye.
+  drawSky(ctx, { x: LAMP.x, y: LAMP.y, heat, clock: night.time, rays: 0.07, stars: 26, skies: RUN_SKIES, fan: RUN_FAN });
+  drawGarden(ctx, { tall: 95, clock: night.time, bloom: 0.9 });
   drawBounds(ctx);
+  drawMothLight(ctx, night);
   drawLamp(ctx, { ...LAMP, clock: night.time * (0.6 + heat * 0.35), rings: 1, glow: 0.2, dim: true });
   drawFlight(ctx, night, fx);
   if (fx.flash > 0) {
@@ -42,12 +45,29 @@ export function drawFlight(ctx, night, fx) {
   if (!night.over) drawGlint(ctx, fx);
 }
 
+/** What sets the moth apart from the bright sky: deep blue inside the circle its wings reach, so they shine,
+ *  and a cyan glow round it. It lies under the lamp and every danger, so it never hides what burns. */
+function drawMothLight(ctx, night) {
+  const { x, y } = night.moth;
+  const span = wingReach(wingStage(night.skims));
+  const wide = span * GLOW;
+  const light = ctx.createRadialGradient(x, y, 0, x, y, wide);
+  light.addColorStop(0, 'rgba(20,60,210,0.75)');
+  light.addColorStop(1 / GLOW, 'rgba(14,30,140,0.7)');
+  light.addColorStop(1 / GLOW, 'rgba(90,230,255,0.6)');
+  light.addColorStop(1, 'rgba(70,200,255,0)');
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.arc(x, y, wide, 0, TAU);
+  ctx.fill();
+}
+
 /** The circle the wings reach, which is also the nova's gauge: it lights clockwise as skims charge it. */
 function drawReach(ctx, night, span) {
   const { x, y } = night.moth;
   const full = night.charge >= FULL_CHARGE;
-  ctx.strokeStyle = 'rgba(110,235,255,0.26)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(190,248,255,0.6)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(x, y, span, 0, TAU);
   ctx.stroke();

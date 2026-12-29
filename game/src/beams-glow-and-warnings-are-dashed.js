@@ -11,14 +11,19 @@ import { slitOf } from './shutters-close-and-leave-a-slit.js';
 const TAU = Math.PI * 2;
 export const HOT = [['rgba(255,30,40,0.10)', 5.6], ['rgba(255,40,40,0.22)', 3.3], ['#ff2d2d', 1.9], ['#ff8a3c', 1.15], ['#fff6dc', 0.55]];
 
-/** In a run the widest haze is left off, so a beam ends close to where it burns. */
-const CRISP = HOT.slice(1);
+/** A dark line round whatever burns or warns, so red stands out on the bright sky of a run. */
+const EDGE = 'rgba(28,2,44,0.6)';
+
+/** `beam` is the layers of a beam, `tail` the [length, width, colour] strokes behind an ember. The widest
+ *  haze is left off both, so a beam ends close to where it burns. The game-over sky is dark and needs no edge. */
+const IN_A_RUN = { beam: [[EDGE, 2.9], ...HOT.slice(1)], tail: [[36, 21, EDGE], [40, 10, '#e0203c'], [24, 14, '#ff4030']] };
+const ONCE_OVER = { beam: HOT.slice(1), tail: [[40, 9, 'rgba(255,45,45,0.4)'], [24, 13, 'rgba(255,60,45,0.75)']] };
 
 /** Strokes the current path as a burning beam `thick` pixels across. */
-export function burnPath(ctx, thick, layers = CRISP) {
+export function burnPath(ctx, thick, layers) {
   ctx.save();
   for (const [color, scale] of layers) {
-    ctx.globalCompositeOperation = scale > 2 ? 'lighter' : 'source-over';
+    ctx.globalCompositeOperation = scale > 2 && color !== EDGE ? 'lighter' : 'source-over';
     ctx.strokeStyle = color;
     ctx.lineWidth = thick * scale * 0.55;
     ctx.stroke();
@@ -26,13 +31,17 @@ export function burnPath(ctx, thick, layers = CRISP) {
   ctx.restore();
 }
 
-function warnPath(ctx, ready, clock, width = 5) {
+/** Only a run has warnings: the game-over picture leaves them out. */
+function warnPath(ctx, ready, clock, width = 7) {
   ctx.save();
-  ctx.strokeStyle = `rgba(255,70,70,${0.05 + 0.08 * ready})`;
+  ctx.strokeStyle = `rgba(255,50,70,${0.08 + 0.14 * ready})`;
   ctx.lineWidth = 26 * ready + 4;
   ctx.stroke();
   ctx.setLineDash([22, 14]);
   ctx.lineDashOffset = -clock * 90;
+  ctx.strokeStyle = EDGE;
+  ctx.lineWidth = width + 5;
+  ctx.stroke();
   ctx.strokeStyle = '#ff9a88';
   ctx.lineWidth = width;
   ctx.stroke();
@@ -87,15 +96,15 @@ export function fireball(ctx, x, y, r) {
 }
 
 const PAINT = {
-  lance(ctx, d, clock) {
+  lance(ctx, d, clock, look) {
     line(ctx, d.x, d.y, d.angle, -1500, 1500);
-    if (d.age >= d.warn) return burnPath(ctx, 18);
+    if (d.age >= d.warn) return burnPath(ctx, 18, look.beam);
     warnPath(ctx, d.age / d.warn, clock);
     return warnSign(ctx, d.x, d.y, clock);
   },
-  sweep(ctx, d, clock) {
+  sweep(ctx, d, clock, look) {
     line(ctx, LAMP.x, LAMP.y, d.angle, LAMP.r, 1100);
-    if (d.age >= d.warn) return burnPath(ctx, 20);
+    if (d.age >= d.warn) return burnPath(ctx, 20, look.beam);
     warnPath(ctx, d.age / d.warn, clock);
     // Chevrons show which way it is about to turn.
     ctx.strokeStyle = '#ff9a88';
@@ -112,11 +121,11 @@ const PAINT = {
     }
     return ctx.stroke();
   },
-  halo(ctx, d, clock) {
+  halo(ctx, d, clock, look) {
     ctx.beginPath();
     if (d.age >= d.warn) {
       ctx.arc(LAMP.x, LAMP.y, d.r, d.opening + d.half, d.opening - d.half + TAU);
-      return burnPath(ctx, 16);
+      return burnPath(ctx, 16, look.beam);
     }
     ctx.arc(LAMP.x, LAMP.y, LAMP.r + 34 * (d.age / d.warn), d.opening + d.half, d.opening - d.half + TAU);
     return warnPath(ctx, d.age / d.warn, clock, 4);
@@ -127,12 +136,12 @@ const PAINT = {
     ctx.arc(LAMP.x, LAMP.y, LAMP.r + 24, 0, TAU);
     warnPath(ctx, d.age / d.warn, clock * 3, 5);
   },
-  ember(ctx, d) {
+  ember(ctx, d, clock, look) {
     // A short tail back along its flight, so it reads as a shot and not as a dot to collect.
     const speed = Math.hypot(d.vx, d.vy) || 1;
     ctx.save();
     ctx.lineCap = 'round';
-    for (const [long, wide, color] of [[40, 9, 'rgba(255,45,45,0.4)'], [24, 13, 'rgba(255,60,45,0.75)']]) {
+    for (const [long, wide, color] of look.tail) {
       ctx.strokeStyle = color;
       ctx.lineWidth = wide;
       ctx.beginPath();
@@ -143,7 +152,7 @@ const PAINT = {
     ctx.restore();
     fireball(ctx, d.x, d.y, EMBER_RADIUS);
   },
-  flare(ctx, d, clock) {
+  flare(ctx, d, clock, look) {
     if (d.age < POD_BURNS_FROM) {
       ctx.beginPath();
       ctx.arc(d.x, d.y, POD_RADIUS + 8, 0, TAU);
@@ -166,7 +175,7 @@ const PAINT = {
     fireball(ctx, d.x, d.y, POD_RADIUS + 1.5 * Math.sin(clock * 30));
     ctx.beginPath();
     ctx.arc(d.x, d.y, POD_RADIUS - 4, 0, TAU);
-    burnPath(ctx, 8);
+    burnPath(ctx, 8, look.beam);
   },
   comet(ctx, d, clock) {
     if (d.age < d.warn) {
@@ -191,7 +200,7 @@ const PAINT = {
     ctx.restore();
     fireball(ctx, d.x, d.y, COMET_RADIUS);
   },
-  shutters(ctx, d, clock) {
+  shutters(ctx, d, clock, look) {
     const warning = d.age < d.warn;
     const edges = warning ? slitOf(d) : [d.low, d.high];
     const far = d.upright ? VIEW.width : VIEW.height;
@@ -204,10 +213,10 @@ const PAINT = {
       ctx.beginPath();
       if (d.upright) { ctx.moveTo(edge, 0); ctx.lineTo(edge, VIEW.height); } else { ctx.moveTo(0, edge); ctx.lineTo(VIEW.width, edge); }
       if (warning) warnPath(ctx, d.age / d.warn, clock);
-      else burnPath(ctx, 14);
+      else burnPath(ctx, 14, look.beam);
     }
   },
-  wire(ctx, d, clock) {
+  wire(ctx, d, clock, look) {
     const [ax, ay, bx, by] = wireEnds(d);
     ctx.beginPath();
     ctx.moveTo(ax, ay);
@@ -218,7 +227,7 @@ const PAINT = {
     }
     ctx.lineTo(bx, by);
     ctx.lineJoin = 'round';
-    burnPath(ctx, 13);
+    burnPath(ctx, 13, look.beam);
     fireball(ctx, ax, ay, 15);
     fireball(ctx, bx, by, 15);
   },
@@ -227,16 +236,17 @@ const PAINT = {
 export function drawDangers(ctx, night) {
   ctx.lineCap = 'butt';
   const { dangers, time } = night;
+  const look = night.over ? ONCE_OVER : IN_A_RUN;
   const isLive = (danger) => DANGERS[danger.kind].isLive(danger);
-  for (const danger of dangers) if (!isLive(danger)) PAINT[danger.kind](ctx, danger, time);
-  for (const danger of dangers) if (isLive(danger)) PAINT[danger.kind](ctx, danger, time);
+  for (const danger of dangers) if (!isLive(danger)) PAINT[danger.kind](ctx, danger, time, look);
+  for (const danger of dangers) if (isLive(danger)) PAINT[danger.kind](ctx, danger, time, look);
 }
 
-/** The faint frame that shows how far the moth can fly. */
+/** The lit frame that shows how far the moth can fly. Its top stays just under the HUD. */
 export function drawBounds(ctx) {
-  ctx.strokeStyle = 'rgba(90,170,255,0.16)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(170,190,255,0.5)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(ARENA.left - 30, ARENA.top - 34, ARENA.right - ARENA.left + 60, ARENA.bottom - ARENA.top + 64, 26);
+  ctx.roundRect(ARENA.left - 30, ARENA.top - 4, ARENA.right - ARENA.left + 60, ARENA.bottom - ARENA.top + 34, 26);
   ctx.stroke();
 }

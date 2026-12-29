@@ -14,15 +14,16 @@ function forewing(ctx) {
   ctx.closePath();
 }
 
-function hindwing(ctx) {
+/** `full` spreads the hindwing sideways, out to where the forewing already reaches. */
+function hindwing(ctx, full) {
   ctx.beginPath();
-  ctx.moveTo(0.03, 0);
-  ctx.bezierCurveTo(0.25, 0, 0.55, 0.04, 0.66, 0.16);
-  ctx.quadraticCurveTo(0.72, 0.28, 0.6, 0.35);
-  ctx.quadraticCurveTo(0.6, 0.46, 0.49, 0.49);
-  ctx.bezierCurveTo(0.44, 0.62, 0.52, 0.78, 0.42, 0.97);
-  ctx.bezierCurveTo(0.34, 0.9, 0.37, 0.7, 0.3, 0.56);
-  ctx.bezierCurveTo(0.2, 0.52, 0.08, 0.36, 0.03, 0.17);
+  ctx.moveTo(0.03 * full, 0);
+  ctx.bezierCurveTo(0.25 * full, 0, 0.55 * full, 0.04, 0.66 * full, 0.16);
+  ctx.quadraticCurveTo(0.72 * full, 0.28, 0.6 * full, 0.35);
+  ctx.quadraticCurveTo(0.6 * full, 0.46, 0.49 * full, 0.49);
+  ctx.bezierCurveTo(0.44 * full, 0.62, 0.52 * full, 0.78, 0.42 * full, 0.97);
+  ctx.bezierCurveTo(0.34 * full, 0.9, 0.37 * full, 0.7, 0.3 * full, 0.56);
+  ctx.bezierCurveTo(0.2 * full, 0.52, 0.08 * full, 0.36, 0.03 * full, 0.17);
   ctx.closePath();
 }
 
@@ -35,10 +36,10 @@ function eye(ctx, x, y, r, iris) {
   }
 }
 
-/** Up close, deep blue silk with a dark hem. In a run the moth is small on a dark sky, so its wings are
- *  light cyan out to the tips, inside a crisp white line. */
-const CLOSE_UP = { silk: ['#7df3ff', '#27d3ff', '#1470e8', '#3a27b8', '#20e0ff'], hem: 'rgba(4,8,44,0.62)', halo: 'rgba(60,235,255,0.35)', edge: '#a9fbff', thick: 2.1 };
-const IN_FLIGHT = { silk: ['#b4f8ff', '#62e4ff', '#3cc6ff', '#46b2ff', '#8cf4ff'], hem: 'rgba(8,50,160,0.36)', halo: 'rgba(4,10,40,0.8)', edge: '#ffffff', thick: 4 };
+/** Up close, deep blue silk with a dark hem. In a run the moth is small, so its wings are full and light
+ *  cyan out to the tips, inside a thick white line. */
+const CLOSE_UP = { silk: ['#7df3ff', '#27d3ff', '#1470e8', '#3a27b8', '#20e0ff'], hem: 'rgba(4,8,44,0.62)', halo: 'rgba(60,235,255,0.35)', edge: '#a9fbff', thick: 2.1, full: 1 };
+const IN_FLIGHT = { silk: ['#e4fdff', '#8ff0ff', '#4fdcff', '#4fcbff', '#a8f8ff'], hem: 'rgba(8,70,190,0.26)', halo: 'rgba(4,10,40,0.8)', edge: '#ffffff', thick: 6, full: 1.3 };
 
 function wingPair(ctx, side, open, stage, px, fine) {
   const look = fine ? CLOSE_UP : IN_FLIGHT;
@@ -48,10 +49,10 @@ function wingPair(ctx, side, open, stage, px, fine) {
   const silk = ctx.createRadialGradient(0, 0, 0.05, 0.1, 0, 1.05);
   look.silk.forEach((color, i) => silk.addColorStop([0, 0.16, 0.42, 0.74, 1][i], color));
   for (const [shape, veins] of [
-    [hindwing, [[0.62, 0.26], [0.55, 0.42], [0.42, 0.86], [0.26, 0.46]]],
+    [hindwing, [[0.62 * look.full, 0.26], [0.55 * look.full, 0.42], [0.42 * look.full, 0.86], [0.26 * look.full, 0.46]]],
     [forewing, [[0.94, -0.56], [0.9, -0.33], [0.82, -0.16], [0.7, 0], [0.45, 0.07]]],
   ]) {
-    shape(ctx);
+    shape(ctx, look.full);
     ctx.fillStyle = silk;
     ctx.fill();
     ctx.save();
@@ -65,12 +66,12 @@ function wingPair(ctx, side, open, stage, px, fine) {
     }
     ctx.stroke();
     // A dark hem inside the lit edge gives the wing its pattern.
-    shape(ctx);
+    shape(ctx, look.full);
     ctx.strokeStyle = look.hem;
     ctx.lineWidth = 0.13;
     ctx.stroke();
     ctx.restore();
-    shape(ctx);
+    shape(ctx, look.full);
     ctx.strokeStyle = look.halo;
     ctx.lineWidth = (look.thick + 4) * px;
     ctx.stroke();
@@ -79,7 +80,7 @@ function wingPair(ctx, side, open, stage, px, fine) {
     ctx.stroke();
   }
   eye(ctx, 0.6, -0.31, 0.088, '#ffd23f');
-  eye(ctx, 0.42, 0.25, 0.066, '#ffd23f');
+  eye(ctx, 0.42 * look.full, 0.25, 0.066, '#ffd23f');
   // One lit cell along the hem per wing stage.
   const hem = [[0.945, -0.52], [0.885, -0.37], [0.84, -0.25], [0.775, -0.14], [0.7, -0.035], [0.6, 0.02], [0.49, 0.045]];
   for (let i = 0; i < hem.length; i += 1) {
