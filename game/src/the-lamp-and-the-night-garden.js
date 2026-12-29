@@ -10,14 +10,23 @@ const SKIES = [
   ['#64122e', '#260a32', '#090412'],
 ];
 
+/** In a run the sky is a near-black plum: red stands out on it, and so does a cyan moth. */
+export const RUN_SKIES = [
+  ['#1a1240', '#0e0b28', '#050512'],
+  ['#1e123d', '#100b28', '#060512'],
+  ['#22113a', '#120a27', '#060411'],
+  ['#271138', '#140a26', '#070410'],
+  ['#2d1035', '#170a25', '#080410'],
+];
+
 /** The same small scatter every time: a number from 0 to 1 for each index. */
 function speck(i) {
   const v = Math.sin(i * 127.1 + 11.7) * 43758.5453;
   return v - Math.floor(v);
 }
 
-export function drawSky(ctx, { x, y, heat, clock, rays = 0.05, width = 1280, height = 800 }) {
-  const [near, mid, far] = SKIES[heat - 1];
+export function drawSky(ctx, { x, y, heat, clock, rays = 0.05, stars = 90, skies = SKIES, width = 1280, height = 800 }) {
+  const [near, mid, far] = skies[heat - 1];
   const sky = ctx.createRadialGradient(x, y, 20, x, y, 860);
   sky.addColorStop(0, near);
   sky.addColorStop(0.38, mid);
@@ -41,7 +50,7 @@ export function drawSky(ctx, { x, y, heat, clock, rays = 0.05, width = 1280, hei
     ctx.closePath();
   }
   ctx.fill();
-  for (let i = 0; i < 90; i += 1) {
+  for (let i = 0; i < stars; i += 1) {
     const px = (speck(i) * width + clock * (4 + 9 * speck(i + 300))) % width;
     const py = (speck(i + 100) * height - clock * 5 * speck(i + 400) + height * 4) % height;
     const lit = 0.25 + 0.55 * speck(i + 200) * (0.7 + 0.3 * Math.sin(clock * 2 + i));
@@ -67,7 +76,11 @@ export function drawDawn(ctx, clock, width = 1280, height = 800) {
   }
 }
 
-export function drawLamp(ctx, { x, y, r, clock, rings = 3, glow = 0.75 }) {
+const BLAZING = ['#fffdf0', '#ffe9a0', '#ff9a3a', '#ff4b2a'];
+/** Turned down for a run: an ember-orange globe that never outshines the moth. */
+const SMOULDERING = ['#ffb25a', '#f47a30', '#c8401f', '#8a1f1c'];
+
+export function drawLamp(ctx, { x, y, r, clock, rings = 3, glow = 0.75, dim = false }) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const halo = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 3.6);
@@ -78,10 +91,7 @@ export function drawLamp(ctx, { x, y, r, clock, rings = 3, glow = 0.75 }) {
   ctx.fillRect(x - r * 3.6, y - r * 3.6, r * 7.2, r * 7.2);
   ctx.globalCompositeOperation = 'source-over';
   const core = ctx.createRadialGradient(x, y, 0, x, y, r);
-  core.addColorStop(0, '#fffdf0');
-  core.addColorStop(0.45, '#ffe9a0');
-  core.addColorStop(0.78, '#ff9a3a');
-  core.addColorStop(1, '#ff4b2a');
+  (dim ? SMOULDERING : BLAZING).forEach((color, i) => core.addColorStop([0, 0.45, 0.78, 1][i], color));
   ctx.fillStyle = core;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
@@ -92,7 +102,7 @@ export function drawLamp(ctx, { x, y, r, clock, rings = 3, glow = 0.75 }) {
     const cuts = 6 + ring * 4;
     const turn = clock * (ring % 2 ? -0.35 : 0.28);
     ctx.strokeStyle = ['#ff8a3c', '#ff5b3a', '#c9305a', '#8a2a78', '#4a2a88'][ring % 5];
-    ctx.globalAlpha = 0.9 - ring * 0.14;
+    ctx.globalAlpha = (0.9 - ring * 0.14) * (dim ? 0.55 : 1);
     ctx.lineWidth = r * 0.09;
     ctx.beginPath();
     for (let i = 0; i < cuts; i += 1) {

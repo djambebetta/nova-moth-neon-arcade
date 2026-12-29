@@ -35,16 +35,18 @@ function eye(ctx, x, y, r, iris) {
   }
 }
 
+/** Up close, deep blue silk with a dark hem. In a run the moth is small on a dark sky, so its wings are
+ *  light cyan out to the tips, inside a crisp white line. */
+const CLOSE_UP = { silk: ['#7df3ff', '#27d3ff', '#1470e8', '#3a27b8', '#20e0ff'], hem: 'rgba(4,8,44,0.62)', halo: 'rgba(60,235,255,0.35)', edge: '#a9fbff', thick: 2.1 };
+const IN_FLIGHT = { silk: ['#b4f8ff', '#62e4ff', '#3cc6ff', '#46b2ff', '#8cf4ff'], hem: 'rgba(8,50,160,0.36)', halo: 'rgba(4,10,40,0.8)', edge: '#ffffff', thick: 4 };
+
 function wingPair(ctx, side, open, stage, px, fine) {
+  const look = fine ? CLOSE_UP : IN_FLIGHT;
   ctx.save();
   ctx.scale(side * open, 1);
   ctx.lineJoin = 'round';
   const silk = ctx.createRadialGradient(0, 0, 0.05, 0.1, 0, 1.05);
-  silk.addColorStop(0, '#7df3ff');
-  silk.addColorStop(0.16, '#27d3ff');
-  silk.addColorStop(0.42, '#1470e8');
-  silk.addColorStop(0.74, '#3a27b8');
-  silk.addColorStop(1, '#20e0ff');
+  look.silk.forEach((color, i) => silk.addColorStop([0, 0.16, 0.42, 0.74, 1][i], color));
   for (const [shape, veins] of [
     [hindwing, [[0.62, 0.26], [0.55, 0.42], [0.42, 0.86], [0.26, 0.46]]],
     [forewing, [[0.94, -0.56], [0.9, -0.33], [0.82, -0.16], [0.7, 0], [0.45, 0.07]]],
@@ -64,16 +66,16 @@ function wingPair(ctx, side, open, stage, px, fine) {
     ctx.stroke();
     // A dark hem inside the lit edge gives the wing its pattern.
     shape(ctx);
-    ctx.strokeStyle = 'rgba(4,8,44,0.62)';
+    ctx.strokeStyle = look.hem;
     ctx.lineWidth = 0.13;
     ctx.stroke();
     ctx.restore();
     shape(ctx);
-    ctx.strokeStyle = 'rgba(60,235,255,0.35)';
-    ctx.lineWidth = 6 * px;
+    ctx.strokeStyle = look.halo;
+    ctx.lineWidth = (look.thick + 4) * px;
     ctx.stroke();
-    ctx.strokeStyle = '#a9fbff';
-    ctx.lineWidth = 2.1 * px;
+    ctx.strokeStyle = look.edge;
+    ctx.lineWidth = look.thick * px;
     ctx.stroke();
   }
   eye(ctx, 0.6, -0.31, 0.088, '#ffd23f');
@@ -130,7 +132,7 @@ function feelers(ctx, px, fine) {
 }
 
 /** A stout, furry body: banded tail, fluffed collar, round head with two gold eyes. */
-function furryBody(ctx, px, fine) {
+function furryBody(ctx, px) {
   const rim = () => { ctx.strokeStyle = '#a9fbff'; ctx.lineWidth = 1.8 * px; ctx.stroke(); };
   ctx.beginPath();
   ctx.moveTo(-0.085, 0.02);
@@ -143,19 +145,17 @@ function furryBody(ctx, px, fine) {
   tail.addColorStop(1, '#152a9c');
   ctx.fillStyle = tail;
   ctx.fill();
-  if (fine) {
-    ctx.save();
-    ctx.clip();
-    ctx.strokeStyle = '#ffd23f';
-    ctx.lineWidth = 0.02;
-    ctx.beginPath();
-    for (let y = 0.17; y < 0.45; y += 0.065) {
-      ctx.moveTo(-0.13, y - 0.02);
-      ctx.quadraticCurveTo(0, y + 0.03, 0.13, y - 0.02);
-    }
-    ctx.stroke();
-    ctx.restore();
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = '#ffd23f';
+  ctx.lineWidth = 0.02;
+  ctx.beginPath();
+  for (let y = 0.17; y < 0.45; y += 0.065) {
+    ctx.moveTo(-0.13, y - 0.02);
+    ctx.quadraticCurveTo(0, y + 0.03, 0.13, y - 0.02);
   }
+  ctx.stroke();
+  ctx.restore();
   ctx.beginPath();
   ctx.moveTo(-0.085, 0.02);
   ctx.bezierCurveTo(-0.125, 0.2, -0.07, 0.38, 0, 0.47);
@@ -172,7 +172,7 @@ function furryBody(ctx, px, fine) {
   ctx.ellipse(0.045, -0.205, 0.02, 0.024, 0, 0, TAU);
   ctx.fill();
   // The collar is a ring of fur tufts around the shoulders.
-  const tufts = fine ? 30 : 16;
+  const tufts = 30;
   ctx.beginPath();
   for (let i = 0; i < tufts * 2; i += 1) {
     const a = (i / (tufts * 2)) * TAU;
@@ -188,7 +188,44 @@ function furryBody(ctx, px, fine) {
   ctx.fill();
 }
 
-export function drawMoth(ctx, { x, y, span, stage, beat, bank = 0, fine = false, alpha = 1 }) {
+/** The body in flight: a blue tail, a small head, and between them white fur out to `core`, the radius
+ *  that burns. A dark band cuts the fur out of the wings, so body and wings never read as one. */
+function flightBody(ctx, px, core) {
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-0.1, 0.05);
+  ctx.bezierCurveTo(-0.13, 0.25, -0.07, 0.42, 0, 0.5);
+  ctx.bezierCurveTo(0.07, 0.42, 0.13, 0.25, 0.1, 0.05);
+  ctx.fillStyle = '#1b3fc4';
+  ctx.strokeStyle = '#071038';
+  ctx.lineWidth = 5 * px;
+  ctx.stroke();
+  ctx.fill();
+  ctx.fillStyle = '#071038';
+  ctx.beginPath();
+  ctx.arc(0, 0, core + 7 * px, 0, TAU);
+  ctx.ellipse(0, -core - 5 * px, 13 * px, 14 * px, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#2b57e0';
+  ctx.beginPath();
+  ctx.ellipse(0, -core - 6 * px, 9 * px, 9 * px, 0, 0, TAU);
+  ctx.fill();
+  const fur = ctx.createRadialGradient(0, 0, core * 0.3, 0, 0, core * 1.1);
+  fur.addColorStop(0, '#ffffff');
+  fur.addColorStop(0.7, '#f4feff');
+  fur.addColorStop(1, '#b4f0ff');
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  for (let i = 0; i < 52; i += 1) {
+    const out = core * (i % 2 ? 0.95 : 1.05 + 0.04 * Math.sin(i * 5.3));
+    ctx.lineTo(Math.cos((i / 52) * TAU) * out, Math.sin((i / 52) * TAU) * out);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** `fine` is the close-up of the title and the ending; without it, `core` is the body radius in pixels. */
+export function drawMoth(ctx, { x, y, span, stage, beat, core = 0, bank = 0, fine = false, alpha = 1 }) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(bank);
@@ -207,6 +244,7 @@ export function drawMoth(ctx, { x, y, span, stage, beat, bank = 0, fine = false,
   wingPair(ctx, -1, open, stage, px, fine);
   wingPair(ctx, 1, open, stage, px, fine);
   feelers(ctx, px, fine);
-  furryBody(ctx, px, fine);
+  if (fine) furryBody(ctx, px);
+  else flightBody(ctx, px, core / span);
   ctx.restore();
 }

@@ -1,7 +1,7 @@
 // Game over: the score, the rank it earned, four numbers from the run, and one key to go again.
 // Behind them the run's last moment hangs frozen, moved so the moth sits clear of the words: under a
 // dawn sky if it lasted the night, under a burning one if the lamp got it. Only what matters to the
-// ending is left in that picture: the moth, and whatever was burning.
+// ending is left in that picture: the moth, and, unless dawn put them out, the lamp and what it burned.
 import { drawDawn, drawGarden, drawLamp, drawSky } from './the-lamp-and-the-night-garden.js';
 import { drawFlight } from './everything-in-the-sky-is-drawn-at-its-true-size.js';
 import { DANGERS } from './every-danger-the-lamp-throws.js';
@@ -9,7 +9,7 @@ import { LAMP } from './the-arena.js';
 import { drawLogoWord } from './the-title-tells-you-what-a-skim-does.js';
 import { wordWidth, writeWord } from './neon-letters-are-bent-from-tubes.js';
 import { WING_STAGES, wingStage } from './skimming-a-beam-grows-your-wings.js';
-import { drawCall, withCommas } from './the-hud-shows-score-clock-heat-and-charge.js';
+import { drawCall, withCommas } from './the-hud-shows-score-clock-level-and-hearts.js';
 import { secondsLeft } from './sixty-seconds-end-the-run.js';
 import { rankFor } from './your-score-names-your-moth.js';
 
@@ -24,9 +24,9 @@ export function verdict(night) {
 const FROZEN = { x: 965, y: 370, zoom: 1.6 };
 
 /** The last moment without its warnings, gifts and loose gold: nothing is about to happen any more, and
- *  nothing is left to gather, so neither may float behind the words. */
+ *  nothing is left to gather, so neither may float behind the words. Dawn puts out the fires as well. */
 function lastMoment(night) {
-  const burning = night.dangers.filter((danger) => DANGERS[danger.kind].isLive(danger));
+  const burning = night.dangers.filter((danger) => night.over === 'burnt' && DANGERS[danger.kind].isLive(danger));
   return { ...night, dangers: burning, gifts: [], gold: [] };
 }
 
@@ -40,8 +40,8 @@ export function drawOverScene(ctx, night, fx) {
   ctx.translate(x, y);
   ctx.scale(zoom, zoom);
   ctx.translate(-night.moth.x, -night.moth.y);
-  drawLamp(ctx, { ...LAMP, clock: night.time, rings: 2, glow: 0.42 });
-  drawFlight(ctx, lastMoment(night), fx);
+  if (!dawn) drawLamp(ctx, { ...LAMP, clock: night.time, rings: 2, glow: 0.42 });
+  drawFlight(ctx, lastMoment(night), dawn ? { ...fx, sparks: [] } : fx);
   ctx.restore();
   drawGarden(ctx, { tall: 130, clock: night.time });
 }
@@ -63,8 +63,8 @@ export function drawOverWords(ctx, night, clock, best, isBest) {
   let x = 56;
   for (const [label, value] of facts) {
     writeWord(ctx, String(value), x, 468, 40, { color: '#ffe14d', weight: 0.19, glow: 0.1 });
-    writeWord(ctx, label, x, 526, 16, { color: '#cfe6ff', glow: 0 });
-    x += Math.max(wordWidth(label, 16), wordWidth(String(value), 40)) + 52;
+    writeWord(ctx, label, x, 528, 23, { color: '#ffffff', weight: 0.19, glow: 0 });
+    x += Math.max(wordWidth(label, 23), wordWidth(String(value), 40)) + 44;
   }
   drawRetry(ctx, clock);
   drawCall(ctx, verdict(night), 726, 40);

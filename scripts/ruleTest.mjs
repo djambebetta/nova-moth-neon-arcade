@@ -17,7 +17,9 @@ import { HEARTS } from '../game/src/a-burn-costs-a-heart-and-the-combo.js';
 import { POINTS_PER_HEART } from '../game/src/hearts-left-pay-at-dawn.js';
 import { rankFor } from '../game/src/your-score-names-your-moth.js';
 import { LAMP } from '../game/src/the-arena.js';
-import { createPilot, density, stageShot } from '../game/src/a-scripted-moth-flies-the-screenshots.js';
+import { createPilot, stageShot, threats } from '../game/src/a-scripted-moth-flies-the-screenshots.js';
+import { newSparks, stepSparks } from '../game/src/sparks-fly-off-every-skim.js';
+import { READY } from '../game/src/the-hud-shows-score-clock-level-and-hearts.js';
 import { countStrip } from '../game/src/the-title-tells-you-what-a-skim-does.js';
 import { verdict } from '../game/src/the-game-over-screen-adds-up-the-run.js';
 
@@ -146,6 +148,26 @@ test('a burn costs a heart, the combo and half the charge, then leaves a moment 
   assert.equal(night.hearts, HEARTS - 1);
   assert.equal(night.combo, 1);
   assert.equal(night.charge, 40);
+});
+
+test('the stake on screen is true: at full combo a wing skim keeps it, a body hit loses it', () => {
+  const night = quiet();
+  for (let i = 0; i < COMBO_CAP; i += 1) {
+    night.dangers = [lanceAt(night, 50)];
+    stepNight(night, STILL);
+    night.call.left = 0; // Let the skim speak over "wings grew".
+  }
+  night.dangers = [lanceAt(night, bodyRadius(wingStage(night.skims)) + 5)];
+  stepNight(night, STILL);
+  assert.equal(night.combo, COMBO_CAP, 'a beam across the wing, just clear of the body, costs nothing');
+  assert.equal(night.hearts, HEARTS);
+  assert.equal(night.call.words, `KEEP BODY CLEAR OR LOSE ×${COMBO_CAP}`);
+  assert.equal(night.call.stake, true);
+  night.dangers = [lanceAt(night, bodyRadius(wingStage(night.skims)) - 1)];
+  stepNight(night, STILL);
+  assert.equal(night.burns, 1);
+  assert.equal(night.combo, 1, 'the combo is back to x1');
+  assert.equal(night.call.stake, false, 'and the line no longer promises a combo that is gone');
 });
 
 test('the third burn ends the run early', () => {
@@ -291,6 +313,24 @@ test('skill pays: a careful pilot outscores and outlives a careless one', () => 
   assert.ok(careful[0] > careless[0] * 1.2 && careful[1] > careless[1] * 1.2);
 });
 
+test('no skim payoff runs into the nova prompt, however long the nova is held back', () => {
+  let ready = 0;
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const night = newNight(seed);
+    const fx = newSparks();
+    const press = createPilot({ novaWhen: () => false });
+    while (!night.over) {
+      stepNight(night, press(night));
+      stepSparks(fx, night, STEP);
+      if (night.charge < FULL_CHARGE) continue;
+      ready += 1;
+      // A number's place is the top of its digits; its title stands 46 above that.
+      for (const { y, title } of fx.numbers) assert.ok(y - (title ? 46 : 0) > READY.y + READY.size, `a number at ${Math.round(y)}`);
+    }
+  }
+  assert.ok(ready > 5000, 'the prompt was up for long enough to tell');
+});
+
 test('a restart is a fresh night', () => {
   fly(3);
   const again = newNight(3);
@@ -315,15 +355,30 @@ for (const { name, query } of new Map([...three, ...four].map((shot) => [shot.qu
       assert.equal(night.over, null);
       assert.ok(night.combo > 1 && night.score > 0 && night.hearts > 0);
       // Counted on the captured frame itself, not on the moment that chose it.
-      const seen = density(night);
-      assert.ok(heatAt(night.time) >= 4, 'late enough to be hot');
-      assert.ok(seen.live >= 12, `${seen.live} live dangers on screen`);
-      assert.ok(seen.embers >= 6, `${seen.embers} embers on screen`);
-      assert.ok(seen.kinds >= 3, `${seen.kinds} kinds of live danger`);
-      assert.ok(seen.warnings >= 1, 'a dashed warning is on screen');
-      assert.ok(seen.fromLamp > 200, 'the moth is clear of the lamp');
+      // Upper limits keep the clutter out; lower limits keep the danger in.
+      const seen = threats(night);
+      assert.ok(heatAt(night.time) >= 4, 'level 4 or 5');
+      assert.ok(seen.beams === 2 && seen.beamKinds === 2, `${seen.beams} live beams of ${seen.beamKinds} kinds, not 2 of 2`);
+      assert.equal(seen.warnings, 1, 'one dashed warning');
+      assert.ok(seen.embers >= 3 && seen.embers <= 9, `${seen.embers} embers, not 3 to 9`);
+      assert.ok(seen.emberSpread < 320, `the embers are one group, ${Math.round(seen.emberSpread)} px wide`);
+      assert.ok(seen.emberGap > 170, 'and that group is away from the moth');
+      const skimmed = seen.alongWing.filter((out) => out < 0.85);
+      assert.equal(skimmed.length, 1, 'one beam lies on a wing');
+      assert.ok(skimmed[0] >= 0.5, `it is on the outer half, clear of the body, not ${skimmed[0].toFixed(2)} of the way out`);
+      // Wings reach sideways, so a level beam as far away crosses the tails under the body instead.
+      const { x, y } = night.moth;
+      const [beam] = night.dangers.filter((danger) => danger.kind !== 'ember' && DANGERS[danger.kind].isLive(danger))
+        .sort((a, b) => DANGERS[a.kind].gap(a, x, y) - DANGERS[b.kind].gap(b, x, y));
+      const gap = (across) => DANGERS[beam.kind].gap(beam, x + across, y);
+      const sideways = Math.abs(gap(1) - gap(-1)) / 2;
+      assert.ok(sideways > 0.9, `the beam is beside the body, across a wing, not above or below it (${sideways.toFixed(2)})`);
+      assert.ok(seen.fromLamp > 230, 'the moth is clear of the lamp');
+      assert.ok(night.gifts.length <= 1 && night.gold.length === 0 && night.nova === null);
+      assert.ok(night.combo >= 10 && night.hearts >= 2);
+      assert.ok(night.charge < FULL_CHARGE, 'the nova is still charging');
       assert.equal(night.safeFor, 0, 'the moth is not blinking after a burn');
-      assert.match(night.call.words, /^COMBO/);
+      assert.equal(night.call.words, `KEEP BODY CLEAR OR LOSE ×${night.combo}`);
     } else if (scene === 'nova') {
       assert.equal(night.over, null);
       assert.ok(night.nova.r > 200 && night.nova.shattered >= 5 && night.gold.length > 0);
@@ -350,10 +405,7 @@ test('every file in game/src is reached by the imports that start at index.html'
 
 test('the counts printed on the title screen are the ones in counts.json', () => {
   const counts = JSON.parse(readFileSync(new URL('../counts.json', import.meta.url), 'utf8'));
-  assert.deepEqual(countStrip(), [
-    [counts.seconds, 'SECONDS'], [counts.phases, 'PHASES'], [counts.hazards, 'HAZARDS'], [counts.wingStages, 'WING STAGES'],
-    [counts.pickups, 'PICKUPS'], [`×${counts.combo}`, 'COMBO'], [counts.ranks, 'RANKS'],
-  ]);
+  assert.equal(countStrip(), `${counts.seconds} SECONDS · ${counts.phases} LEVELS · ${counts.hazards} HAZARDS`);
 });
 
 console.log(`${passed} rule tests passed`);

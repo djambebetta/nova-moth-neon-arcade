@@ -8,6 +8,7 @@ import { ARENA, LAMP, inArena } from './the-arena.js';
 import { FLY_SPEED } from './the-moth-glides-where-you-point.js';
 import { bodyRadius } from './wider-wings-make-you-a-bigger-target.js';
 import { wingReach, wingStage } from './skimming-a-beam-grows-your-wings.js';
+import { SKIM_AGAIN_AFTER } from './a-closer-skim-pays-more.js';
 import { FULL_CHARGE } from './skims-charge-the-nova.js';
 import { heatAt } from './the-night-burns-hotter-in-five-phases.js';
 
@@ -63,47 +64,58 @@ const isLive = (danger) => DANGERS[danger.kind].isLive(danger);
 const liveKinds = (night) => new Set(night.dangers.filter(isLive).map((danger) => danger.kind));
 
 /** What is burning, warning and in the way on the picture, for the play scene and for its test. */
-export function density(night) {
-  const { moth, dangers } = night;
-  const live = dangers.filter((danger) => isLive(danger) && (danger.kind !== 'ember' || inArena(danger.x, danger.y)));
+export function threats(night) {
+  const { x, y } = night.moth;
+  const live = night.dangers.filter((danger) => isLive(danger) && (danger.kind !== 'ember' || inArena(danger.x, danger.y)));
+  const embers = live.filter((danger) => danger.kind === 'ember');
+  const beams = live.filter((danger) => danger.kind !== 'ember');
+  const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const stage = wingStage(night.skims);
+  // A spiral that has begun to spit shows only its embers, so by then it warns of nothing.
+  const warnings = night.dangers.filter((danger) => !isLive(danger) && !(danger.kind === 'spiral' && danger.age >= danger.warn));
   return {
-    live: live.length,
-    embers: live.filter((danger) => danger.kind === 'ember').length,
-    kinds: new Set(live.map((danger) => danger.kind)).size,
-    /** Lances and comets still dashed, but far enough along to stand out. */
-    warnings: dangers.filter((danger) => ['lance', 'comet'].includes(danger.kind) && !isLive(danger) && danger.age > 0.2).length,
-    fromLamp: Math.hypot(moth.x - LAMP.x, moth.y - LAMP.y),
+    beams: beams.length,
+    beamKinds: new Set(beams.map((danger) => danger.kind)).size,
+    embers: embers.length,
+    /** How wide the ember group is, and how near its nearest one comes. */
+    emberSpread: Math.max(0, ...embers.flatMap((one) => embers.map((other) => apart(one, other)))),
+    emberGap: Math.min(...embers.map((ember) => apart(ember, night.moth))),
+    warnings: warnings.length,
+    warningAge: Math.min(...warnings.map((danger) => danger.age)),
+    /** How far out along the wing each beam lies: 0 is the moth's centre, 1 the wingtip. */
+    alongWing: beams.map((danger) => DANGERS[danger.kind].gap(danger, x, y) / wingReach(stage)),
+    fromLamp: Math.hypot(x - LAMP.x, y - LAMP.y),
   };
 }
 
-function isCrowded(night) {
-  const seen = density(night);
-  return seen.live >= 10 && seen.embers >= 6 && seen.kinds >= 3 && seen.warnings >= 1 && seen.fromLamp > 215;
+/** Three or four threats that read one by one: enough to be dangerous, few enough to count. One beam
+ *  lies on the outer half of a wing and none further in, so nobody takes the skim for a hit. */
+export function readsAtAGlance(night) {
+  const seen = threats(night);
+  const skimmed = seen.alongWing.filter((out) => out < 0.85);
+  return seen.beams === 2 && seen.beamKinds === 2 && seen.warnings === 1 && seen.warningAge > 0.2
+    && seen.embers >= 3 && seen.embers <= 9 && seen.emberGap > 170 && seen.emberSpread < 320
+    && skimmed.length === 1 && skimmed[0] >= 0.5 && seen.fromLamp > 230 && night.gifts.length <= 1 && night.gold.length === 0;
 }
 
 /** What each scene waits for. Every clause is something the finished picture has to show. */
 export const MOMENTS = {
-  play: (night) => heatAt(night.time) >= 4 && night.combo >= 8 && night.hearts >= 2 && night.safeFor === 0 && !night.nova
-    && night.events.some((event) => event.type === 'skim') && isCrowded(night)
-    && night.call.words.startsWith('COMBO') && night.moth.y > 280 && night.moth.y < 640,
+  play: (night) => heatAt(night.time) >= 4 && night.combo >= 10 && night.hearts >= 2 && night.safeFor === 0 && !night.nova
+    && night.charge >= 30 && night.charge < FULL_CHARGE - 5 && night.call.stake === true && readsAtAGlance(night)
+    && night.moth.y > 270 && night.moth.y < 600 && night.moth.x > 170 && night.moth.x < 1110
+    && night.dangers.some((danger) => danger.kind !== 'ember' && night.time - (danger.skimAgainAt - SKIM_AGAIN_AFTER) < 0.14),
   nova: (night) => heatAt(night.time) >= 4 && night.nova !== null && night.nova.r > 300 && night.nova.r < 430
     && night.nova.shattered >= 5 && liveKinds(night).size >= 1,
   over: (night) => night.over !== null,
 };
 
-/** Frames the scene runs on after its moment, keys held, so sparks and numbers are in the air. */
-const AFTER = { play: 5, nova: 0, over: 0 };
-
 export function stageShot(name, seed, onStep = () => {}) {
   const night = newNight(seed);
   const press = createPilot();
-  const isTheMoment = MOMENTS[name];
-  let after = -1;
-  while (!night.over && after !== 0) {
+  while (!night.over) {
     stepNight(night, press(night));
     onStep(night);
-    if (after > 0) after -= 1;
-    else if (isTheMoment(night)) after = AFTER[name];
+    if (MOMENTS[name](night)) break;
   }
   return night;
 }

@@ -9,12 +9,15 @@ import { POD_BURNS_FROM, POD_RADIUS, burstAngles } from './a-flare-bursts-into-e
 import { slitOf } from './shutters-close-and-leave-a-slit.js';
 
 const TAU = Math.PI * 2;
-const HOT = [['rgba(255,30,40,0.10)', 5.6], ['rgba(255,40,40,0.22)', 3.3], ['#ff2d2d', 1.9], ['#ff8a3c', 1.15], ['#fff6dc', 0.55]];
+export const HOT = [['rgba(255,30,40,0.10)', 5.6], ['rgba(255,40,40,0.22)', 3.3], ['#ff2d2d', 1.9], ['#ff8a3c', 1.15], ['#fff6dc', 0.55]];
+
+/** In a run the widest haze is left off, so a beam ends close to where it burns. */
+const CRISP = HOT.slice(1);
 
 /** Strokes the current path as a burning beam `thick` pixels across. */
-export function burnPath(ctx, thick) {
+export function burnPath(ctx, thick, layers = CRISP) {
   ctx.save();
-  for (const [color, scale] of HOT) {
+  for (const [color, scale] of layers) {
     ctx.globalCompositeOperation = scale > 2 ? 'lighter' : 'source-over';
     ctx.strokeStyle = color;
     ctx.lineWidth = thick * scale * 0.55;
@@ -23,22 +26,22 @@ export function burnPath(ctx, thick) {
   ctx.restore();
 }
 
-function warnPath(ctx, ready, clock, width = 3) {
+function warnPath(ctx, ready, clock, width = 5) {
   ctx.save();
-  ctx.strokeStyle = `rgba(255,70,70,${0.08 + 0.16 * ready})`;
+  ctx.strokeStyle = `rgba(255,70,70,${0.05 + 0.08 * ready})`;
   ctx.lineWidth = 26 * ready + 4;
   ctx.stroke();
   ctx.setLineDash([22, 14]);
   ctx.lineDashOffset = -clock * 90;
-  ctx.strokeStyle = '#ff6a5e';
+  ctx.strokeStyle = '#ff9a88';
   ctx.lineWidth = width;
   ctx.stroke();
   ctx.restore();
 }
 
-/** The "!" triangle that marks where a danger is about to be. */
+/** The "!" triangle that marks where a danger is about to be: red, like all that hurts. */
 function warnSign(ctx, x, y, clock) {
-  const size = 21 + 2.5 * Math.sin(clock * 14);
+  const size = 27 + 2.5 * Math.sin(clock * 14);
   ctx.save();
   ctx.translate(Math.min(1235, Math.max(45, x)), Math.min(700, Math.max(150, y)));
   ctx.lineJoin = 'round';
@@ -47,14 +50,14 @@ function warnSign(ctx, x, y, clock) {
   ctx.lineTo(size, size * 0.75);
   ctx.lineTo(-size, size * 0.75);
   ctx.closePath();
-  ctx.fillStyle = '#ffd23f';
-  ctx.strokeStyle = '#ffd23f';
-  ctx.lineWidth = 7;
+  ctx.fillStyle = '#e8182c';
+  ctx.strokeStyle = '#e8182c';
+  ctx.lineWidth = 9;
   ctx.stroke();
   ctx.fill();
-  ctx.strokeStyle = '#3b0510';
+  ctx.strokeStyle = '#ffffff';
   ctx.lineCap = 'round';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 6.5;
   ctx.beginPath();
   ctx.moveTo(0, -size * 0.45);
   ctx.lineTo(0, size * 0.15);
@@ -95,7 +98,7 @@ const PAINT = {
     if (d.age >= d.warn) return burnPath(ctx, 20);
     warnPath(ctx, d.age / d.warn, clock);
     // Chevrons show which way it is about to turn.
-    ctx.strokeStyle = '#ffd23f';
+    ctx.strokeStyle = '#ff9a88';
     ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -125,6 +128,19 @@ const PAINT = {
     warnPath(ctx, d.age / d.warn, clock * 3, 5);
   },
   ember(ctx, d) {
+    // A short tail back along its flight, so it reads as a shot and not as a dot to collect.
+    const speed = Math.hypot(d.vx, d.vy) || 1;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const [long, wide, color] of [[40, 9, 'rgba(255,45,45,0.4)'], [24, 13, 'rgba(255,60,45,0.75)']]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = wide;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x - (d.vx / speed) * long, d.y - (d.vy / speed) * long);
+      ctx.stroke();
+    }
+    ctx.restore();
     fireball(ctx, d.x, d.y, EMBER_RADIUS);
   },
   flare(ctx, d, clock) {
@@ -143,8 +159,8 @@ const PAINT = {
     }
     ctx.save();
     ctx.setLineDash([8, 6]);
-    ctx.strokeStyle = '#ff6a5e';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ff9a88';
+    ctx.lineWidth = 4;
     ctx.stroke();
     ctx.restore();
     fireball(ctx, d.x, d.y, POD_RADIUS + 1.5 * Math.sin(clock * 30));

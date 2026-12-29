@@ -6,7 +6,7 @@
 
 A 60-second neon arcade game. You are a moth, the lamp is furious, and the safest place in the sky pays nothing.
 
-**Skim the beams, grow your wings.** A beam that passes inside your wingspan without touching your body is a skim. Every skim:
+**Wings skim the beams. Skims grow your wings. Body hits burn you.** A beam that passes inside your wingspan without touching your body is a skim. Every skim:
 
 - charges your nova, which shatters everything on screen into gold;
 - raises your combo, up to ×12, which multiplies all you earn;
@@ -28,17 +28,17 @@ node serve.ts        # then http://localhost:8080
 | P or Esc | Pause |
 | M | Sound on or off |
 
-Dashed lines are warnings. Solid red burns. The white ring on the moth is the part that can be hit.
+One colour, one meaning: cyan and white is you, red hurts, yellow is points, green is there to pick up. Dashed lines are warnings; solid red burns. The white fur in the middle of the moth is the part that can be hit. The thin circle round it is how far your wings reach, and it lights up clockwise as the nova charges.
 
 ## The sixty seconds
 
-| From | Phase | What changes |
+| From | Level | What changes |
 | --- | --- | --- |
-| 0 s | Dusk | Single lances with long warnings, then ember spirals |
-| 12 s | Flicker | Halos with one gap, sweeping beams |
-| 24 s | Crossfire | Lances in crossing pairs, flares, live wires |
-| 36 s | White Heat | Comets, and shutters that close to a slit |
-| 48 s | Last Light | All eight dangers in play, lances in threes |
+| 0 s | 1, Dusk | Single lances with long warnings, then ember spirals |
+| 12 s | 2, Flicker | Halos with one gap, sweeping beams |
+| 24 s | 3, Crossfire | Lances in crossing pairs, flares, live wires |
+| 36 s | 4, White Heat | Comets, and shutters that close to a slit |
+| 48 s | 5, Last Light | All eight dangers in play, lances in threes |
 
 You have three hearts. A burn takes one, resets the combo and spills half the charge. A nova clears the sky but wakes the next volley early, and cannot touch it. The run ends at zero hearts or zero seconds, and each heart left at dawn pays 5,000.
 
@@ -57,6 +57,6 @@ node scripts/smokeTest.mjs      # real keys in headless Chrome: start, fly, game
 node scripts/captureShots.mjs   # both screenshot sets, each picture taken twice and compared
 ```
 
-The gameplay and game-over screenshots are frames of seeded runs flown by a scripted player that only presses keys. The conditions each one waits for are in `game/src/a-scripted-moth-flies-the-screenshots.js`. Behind the game-over words, in the picture as in play, the run's last moment is shown without its warnings, pickups and loose gold.
+The gameplay and game-over screenshots are frames of seeded runs flown by a scripted player that only presses keys. The conditions each one waits for are in `game/src/a-scripted-moth-flies-the-screenshots.js`. Behind the game-over words, in the picture as in play, the run's last moment is shown without its warnings, pickups and loose gold; at dawn the lamp and its fires are out as well.
 
 MIT licensed.

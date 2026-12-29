@@ -3,7 +3,7 @@
 import { VIEW } from './the-arena.js';
 import { drawRun } from './everything-in-the-sky-is-drawn-at-its-true-size.js';
 import { drawNumbers } from './sparks-fly-off-every-skim.js';
-import { drawHud } from './the-hud-shows-score-clock-heat-and-charge.js';
+import { drawHud } from './the-hud-shows-score-clock-level-and-hearts.js';
 import { drawTitleScene, drawTitleWords } from './the-title-tells-you-what-a-skim-does.js';
 import { drawOverScene, drawOverWords } from './the-game-over-screen-adds-up-the-run.js';
 import { writeWord } from './neon-letters-are-bent-from-tubes.js';
@@ -35,8 +35,9 @@ export function createPainter(canvas) {
     }
   }
 
-  /** Bright things bleed: the frame is shrunk, darkened by squaring it, and added back soft. */
-  function bloom() {
+  /** Bright things bleed: the frame is shrunk, darkened by squaring it, and added back soft. A run gets
+   *  less of it than the title, so the edges of what burns stay sharp. */
+  function bloom([tight, wide] = [0.34, 0.42]) {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
@@ -51,7 +52,7 @@ export function createPainter(canvas) {
       s.drawImage(small, 0, 0);
     });
     blooms.forEach(({ canvas: small }, i) => {
-      ctx.globalAlpha = [0.34, 0.42][i];
+      ctx.globalAlpha = [tight, wide][i];
       ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
     });
     ctx.restore();
@@ -78,7 +79,7 @@ export function createPainter(canvas) {
       drawOverWords(ctx, night, clock, best, isBest);
     } else {
       drawRun(ctx, night, fx);
-      glow();
+      glow([0.2, 0.14]);
       drawNumbers(ctx, fx);
       drawHud(ctx, night);
       if (screen === 'paused') drawPaused(ctx);
