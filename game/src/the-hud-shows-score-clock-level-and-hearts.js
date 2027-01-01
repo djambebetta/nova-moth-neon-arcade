@@ -1,13 +1,16 @@
 // Four things along the top, large enough to read at a glance: the score with its combo, the seconds
 // left, the level, and the hearts. The nova's charge is not here but on the circle round the moth, so
 // your eyes stay on the wings; only once it is full does its key show, under the clock. The caller's
-// line runs along the bottom.
+// line runs along the bottom. In the sky under the clock a red plate counts down to the next danger;
+// it is painted with the world, beneath everything that burns, warns or pays.
+import { POD_BURNS_FROM } from './a-flare-bursts-into-embers.js';
 import { HEARTS } from './a-burn-costs-a-heart-and-the-combo.js';
 import { FULL_CHARGE } from './skims-charge-the-nova.js';
 import { STAYS_WARM } from './skims-in-a-row-raise-the-combo.js';
 import { PHASES, heatAt } from './the-night-burns-hotter-in-five-phases.js';
 import { secondsLeft } from './sixty-seconds-end-the-run.js';
 import { wordWidth, writeWord } from './neon-letters-are-bent-from-tubes.js';
+import { wingReach, wingStage } from './skimming-a-beam-grows-your-wings.js';
 
 const LABEL = '#a9d4ff';
 
@@ -79,6 +82,51 @@ function drawReady(ctx, night) {
   const { words, x, y, size } = READY;
   writeWord(ctx, words, x, y, size, { align: 'center', color: '#0a0418', weight: 0.5, glow: 0, alpha: 0.85 });
   writeWord(ctx, words, x, y, size, { align: 'center', color: '#ffffff', weight: 0.2, glow: 0 });
+}
+
+/** What the countdown calls each danger. Live wires and embers give no warning, so they have no name here. */
+const WARNS_AS = { lance: 'BEAM', sweep: 'BEAM', halo: 'HALO', comet: 'COMET', shutters: 'WALLS', spiral: 'EMBERS', flare: 'FLARE' };
+
+/** The warning closest to burning and the seconds it has left, or null when nothing is on its way. */
+export function nextDanger(night) {
+  let next = null;
+  for (const { kind, age, warn } of night.dangers) {
+    if (!WARNS_AS[kind]) continue;
+    // A flare's pod burns before it bursts.
+    const left = (kind === 'flare' ? POD_BURNS_FROM : warn) - age;
+    if (left > 0 && (!next || left < next.left)) next = { words: WARNS_AS[kind], left };
+  }
+  return next;
+}
+
+/** The space a floating number takes up: its title, if it has one, stands 46 above its digits. */
+export function numberBox({ x, y, size, title }) {
+  return { x: Math.min(1160, Math.max(120, x)), top: title ? y - 46 : y, bottom: y + size };
+}
+
+const PLATE = { x: 668, top: 166, bottom: 228, clear: 244, pad: 22, size: 38 };
+
+/** The countdown plate as it will be drawn, or null: it stays away from any floating number and the moth. */
+export function placeNext(night, fx) {
+  const next = nextDanger(night);
+  if (!next) return null;
+  const words = `${next.words} IN ${Math.max(0.1, next.left).toFixed(1)} SEC`;
+  const half = wordWidth(words, PLATE.size) / 2 + PLATE.pad;
+  const { x, y } = night.moth;
+  const reach = wingReach(wingStage(night.skims));
+  if (y - reach < PLATE.clear && Math.abs(x - PLATE.x) < half + reach + 20) return null;
+  if (fx.numbers.map(numberBox).some((box) => box.top < PLATE.clear && Math.abs(box.x - PLATE.x) < half + 130)) return null;
+  return { words, x: PLATE.x, half, top: PLATE.top, bottom: PLATE.bottom };
+}
+
+export function drawNext(ctx, night, fx) {
+  const plate = placeNext(night, fx);
+  if (!plate) return;
+  ctx.fillStyle = '#e8182c';
+  ctx.beginPath();
+  ctx.roundRect(plate.x - plate.half, plate.top, plate.half * 2, plate.bottom - plate.top, 14);
+  ctx.fill();
+  writeWord(ctx, plate.words, plate.x, plate.top + 12, PLATE.size, { align: 'center', color: '#ffffff', weight: 0.21, glow: 0 });
 }
 
 /** The caller's line, as large as the width allows. */

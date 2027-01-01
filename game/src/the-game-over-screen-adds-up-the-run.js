@@ -1,4 +1,4 @@
-// Game over: the score, the rank it earned, four numbers from the run, and one key to go again.
+// Game over: the score, the rank it earned, how far the next goal is, four numbers from the run, and one key to go again.
 // Behind them the run's last moment hangs frozen, moved so the moth sits clear of the words: under a
 // dawn sky if it lasted the night, under a burning one if the lamp got it. Only what matters to the
 // ending is left in that picture: the moth, and, unless dawn put them out, the lamp and what it burned.
@@ -11,11 +11,11 @@ import { wordWidth, writeWord } from './neon-letters-are-bent-from-tubes.js';
 import { WING_STAGES, wingStage } from './skimming-a-beam-grows-your-wings.js';
 import { drawCall, withCommas } from './the-hud-shows-score-clock-level-and-hearts.js';
 import { secondsLeft } from './sixty-seconds-end-the-run.js';
-import { rankFor } from './your-score-names-your-moth.js';
+import { goalFor, rankFor } from './your-score-names-your-moth.js';
 
 export function verdict(night) {
   if (night.over === 'dawn') {
-    return `${night.hearts} ${night.hearts === 1 ? 'HEART' : 'HEARTS'} LEFT AT DAWN PAID ${withCommas(night.heartPay)}`;
+    return `SURVIVED TO DAWN: ${night.hearts} ${night.hearts === 1 ? 'HEART' : 'HEARTS'} PAID ${withCommas(night.heartPay)}`;
   }
   return `THE LAMP GOT YOU WITH ${Math.ceil(secondsLeft(night))} SECONDS LEFT`;
 }
@@ -58,7 +58,7 @@ export function drawOverWords(ctx, night, clock, best, isBest) {
   writeWord(ctx, isBest ? 'NEW BEST SCORE' : `SCORE · BEST ${withCommas(best)}`, 56, 186, 24, { color: isBest ? '#ffe14d' : '#8fc7ff', weight: 0.18, glow: 0.1 });
   writeWord(ctx, withCommas(night.score), 56, 232, 88, { color: '#ffffff', weight: 0.18, glow: 0.2 });
   writeWord(ctx, `RANK ${rank.place}: ${rank.name}`, 56, 362, 32, { color: '#8ff4ff', weight: 0.19 });
-  if (rank.next) writeWord(ctx, `${withCommas(rank.next.from - night.score)} MORE FOR ${rank.next.name}`, 56, 414, 18, { color: '#cfe6ff', glow: 0 });
+  drawGoal(ctx, night.score);
   const facts = [['SKIMS', night.skims], ['BEST COMBO', `×${night.bestCombo}`], ['NOVAS', night.novas], ['WINGS', `${wingStage(night.skims)}/${WING_STAGES}`]];
   let x = 56;
   for (const [label, value] of facts) {
@@ -68,6 +68,23 @@ export function drawOverWords(ctx, night, clock, best, isBest) {
   }
   drawRetry(ctx, clock);
   drawCall(ctx, verdict(night), 726, 40);
+}
+
+/** A bar that fills toward the next goal, and under it what is still missing. */
+function drawGoal(ctx, score) {
+  const goal = goalFor(score);
+  const wide = 610;
+  const bar = (color, length) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(56, 404, length, 10, 5);
+    ctx.fill();
+  };
+  bar('rgba(120,170,255,0.3)', wide);
+  if (score > 0) bar('#ffe14d', Math.max(10, (wide * score) / goal.at));
+  const words = `${withCommas(goal.at - score)} MORE FOR ${goal.name ?? withCommas(goal.at)}`;
+  const size = Math.min(28, (28 * wide) / wordWidth(words, 28));
+  writeWord(ctx, words, 56, 424, size, { color: '#ffffff', weight: 0.19, glow: 0 });
 }
 
 function drawRetry(ctx, clock) {

@@ -15,11 +15,13 @@ import { POD_BURNS_FROM, POD_RADIUS } from '../game/src/a-flare-bursts-into-embe
 import { GOLD_POINTS, dropGold } from '../game/src/gold-flies-to-you-and-pays-the-combo.js';
 import { HEARTS } from '../game/src/a-burn-costs-a-heart-and-the-combo.js';
 import { POINTS_PER_HEART } from '../game/src/hearts-left-pay-at-dawn.js';
-import { rankFor } from '../game/src/your-score-names-your-moth.js';
+import { goalFor, rankFor } from '../game/src/your-score-names-your-moth.js';
 import { LAMP } from '../game/src/the-arena.js';
 import { createPilot, stageShot, threats } from '../game/src/a-scripted-moth-flies-the-screenshots.js';
+import { wordWidth } from '../game/src/neon-letters-are-bent-from-tubes.js';
 import { newSparks, stepSparks } from '../game/src/sparks-fly-off-every-skim.js';
-import { READY } from '../game/src/the-hud-shows-score-clock-level-and-hearts.js';
+import { READY, nextDanger, numberBox, placeNext } from '../game/src/the-hud-shows-score-clock-level-and-hearts.js';
+import { placeYou } from '../game/src/everything-in-the-sky-is-drawn-at-its-true-size.js';
 import { countStrip } from '../game/src/the-title-tells-you-what-a-skim-does.js';
 import { verdict } from '../game/src/the-game-over-screen-adds-up-the-run.js';
 
@@ -51,7 +53,7 @@ test('the clock ends the run at exactly 60 seconds, and hearts pay', () => {
   assert.equal(night.over, 'dawn');
   assert.equal(night.time, 60);
   assert.equal(night.score, HEARTS * POINTS_PER_HEART);
-  assert.match(verdict(night), /^3 HEARTS LEFT AT DAWN PAID 15,000$/);
+  assert.match(verdict(night), /^SURVIVED TO DAWN: 3 HEARTS PAID 15,000$/);
 });
 
 test('nothing moves after the run is over', () => {
@@ -342,6 +344,103 @@ test('ranks rise with score', () => {
   assert.equal(rankFor(450000).next, null);
 });
 
+test('there is always a goal above the score: the next rank, then every 50,000', () => {
+  assert.deepEqual(goalFor(0), { at: 40000, name: 'LAMP MOTH' });
+  assert.deepEqual([449999, 450000, 499999, 500000, 508510].map((score) => goalFor(score).at), [450000, 500000, 500000, 550000, 550000]);
+  assert.equal(goalFor(508510).name, null);
+  for (let score = 0; score < 700000; score += 1250) assert.ok(goalFor(score).at > score);
+});
+
+test('the countdown names the soonest warning, and nothing that already burns or never warns', () => {
+  const night = quiet();
+  assert.equal(nextDanger(night), null);
+  night.dangers = [lanceAt(night, 40), { kind: 'wire', age: 0.1 }, { kind: 'ember', age: 0.1 }, { kind: 'spiral', age: 0.7, warn: 0.6 }, { kind: 'flare', age: POD_BURNS_FROM, warn: 1.25 }];
+  assert.equal(nextDanger(night), null);
+  assert.equal(placeNext(night, newSparks()), null);
+  night.dangers.push({ kind: 'halo', age: 0.25, warn: 1 }, { kind: 'spiral', age: 0.1, warn: 0.6 });
+  assert.deepEqual(nextDanger(night), { words: 'EMBERS', left: 0.5 });
+  night.dangers.push({ kind: 'flare', age: 0, warn: 1.25 });
+  assert.deepEqual(nextDanger(night), { words: 'FLARE', left: POD_BURNS_FROM });
+});
+
+test('the countdown counts to the very step each danger starts to burn or spit', () => {
+  for (const kind of THROWN.filter((name) => name !== 'wire')) {
+    const night = quiet();
+    night.time = 50;
+    const [danger] = DANGERS[kind].throwAt(night);
+    night.dangers = [danger];
+    while (nextDanger(night)) {
+      assert.equal(DANGERS[kind].isLive(danger), false, `${kind} burns while still counted down`);
+      DANGERS[kind].step(danger, STEP, []);
+    }
+    assert.ok(DANGERS[kind].isLive(danger) || danger.spat > 0, `${kind} is no longer counted down but not yet live`);
+  }
+});
+
+test('the countdown gives way to the moth and to any number, titled or not', () => {
+  const night = quiet();
+  const fx = newSparks();
+  night.dangers = [{ kind: 'halo', age: 0, warn: 1 }];
+  const shows = () => placeNext(night, fx) !== null;
+  Object.assign(night.moth, { x: 300, y: 600 });
+  assert.ok(shows());
+  for (const number of [{ x: 668, y: 200, size: 28 }, { x: 500, y: 280, size: 40, title: 'WING SKIM' }]) {
+    fx.numbers = [number];
+    assert.equal(shows(), false);
+    number.y = 400;
+    assert.ok(shows());
+  }
+  Object.assign(night.moth, { x: 668, y: 250 });
+  assert.equal(shows(), false);
+});
+
+test('"YOU" stands under the moth, moves over it for a payoff or the floor, and gives way when both sides are taken', () => {
+  const night = quiet();
+  const fx = newSparks();
+  const payoff = (y) => ({ x: night.moth.x, y, size: 40, title: 'WING SKIM' });
+  const { moth } = night;
+  Object.assign(moth, { x: 300, y: 430 });
+  const below = { x: 300, top: moth.y + wingReach(1) + 12 };
+  const above = { x: 300, top: moth.y - wingReach(1) - 54 };
+  assert.deepEqual(placeYou(night, fx), below);
+  fx.numbers = [payoff(below.top + 46)];
+  assert.deepEqual(placeYou(night, fx), above);
+  fx.numbers.push(payoff(above.top + 46));
+  assert.equal(placeYou(night, fx), null);
+  fx.numbers = [{ ...payoff(below.top + 46), x: 600 }];
+  assert.deepEqual(placeYou(night, fx), below);
+  fx.numbers = [];
+  moth.y = 680;
+  assert.equal(placeYou(night, fx).top, 680 - wingReach(1) - 54);
+});
+
+test('in flown runs "YOU" and the countdown never touch each other, a payoff or the edge of the sky', () => {
+  let named = 0;
+  let counted = 0;
+  const meet = (a, b) => Math.abs(a.x - b.x) < a.half + b.half && a.top < b.bottom && b.top < a.bottom;
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const night = newNight(seed);
+    const fx = newSparks();
+    const press = createPilot();
+    while (!night.over) {
+      stepNight(night, press(night));
+      stepSparks(fx, night, STEP);
+      const place = placeYou(night, fx);
+      const you = place && { x: place.x, top: place.top, bottom: place.top + 42, half: wordWidth('YOU', 42) / 2 };
+      const plate = placeNext(night, fx);
+      const payoffs = fx.numbers.map((number) => ({
+        ...numberBox(number), half: Math.max(wordWidth(number.text, number.size), wordWidth(number.title ?? '', 34)) / 2,
+      }));
+      if (you) assert.ok(you.top >= 170 && you.bottom <= 700);
+      if (you && plate) assert.ok(!meet(you, plate), `seed ${seed} at ${night.time.toFixed(2)}`);
+      for (const words of [you, plate].filter(Boolean)) assert.ok(!payoffs.some((payoff) => meet(words, payoff)), `seed ${seed} at ${night.time.toFixed(2)}`);
+      named += you ? 1 : 0;
+      counted += plate ? 1 : 0;
+    }
+  }
+  assert.ok(named > 20000 && counted > 10000, `${named} ${counted}`);
+});
+
 const { three, four } = JSON.parse(readFileSync(new URL('../shots.json', import.meta.url), 'utf8'));
 for (const { name, query } of new Map([...three, ...four].map((shot) => [shot.query, shot])).values()) {
   const params = new URLSearchParams(query);
@@ -360,6 +459,8 @@ for (const { name, query } of new Map([...three, ...four].map((shot) => [shot.qu
       assert.ok(heatAt(night.time) >= 4, 'level 4 or 5');
       assert.ok(seen.beams === 2 && seen.beamKinds === 2, `${seen.beams} live beams of ${seen.beamKinds} kinds, not 2 of 2`);
       assert.equal(seen.warnings, 1, 'one dashed warning');
+      const next = nextDanger(night);
+      assert.ok(next.words === 'BEAM' && next.left > 0, 'and the plate counts down to it');
       assert.ok(seen.embers >= 3 && seen.embers <= 9, `${seen.embers} embers, not 3 to 9`);
       assert.ok(seen.emberSpread < 320, `the embers are one group, ${Math.round(seen.emberSpread)} px wide`);
       assert.ok(seen.emberGap > 170, 'and that group is away from the moth');

@@ -6,7 +6,8 @@ import { RUN_FAN, RUN_SKIES, drawGarden, drawLamp, drawSky } from './the-lamp-an
 import { drawMoth } from './the-moth-is-drawn-by-its-wing-stage.js';
 import { drawBounds, drawDangers } from './beams-glow-and-warnings-are-dashed.js';
 import { drawGlint, drawSparks, drawTrail } from './sparks-fly-off-every-skim.js';
-import { drawHeart } from './the-hud-shows-score-clock-level-and-hearts.js';
+import { drawHeart, drawNext, numberBox, placeNext } from './the-hud-shows-score-clock-level-and-hearts.js';
+import { wordWidth, writeWord } from './neon-letters-are-bent-from-tubes.js';
 import { wingReach, wingStage } from './skimming-a-beam-grows-your-wings.js';
 import { bodyRadius } from './wider-wings-make-you-a-bigger-target.js';
 import { FULL_CHARGE } from './skims-charge-the-nova.js';
@@ -25,6 +26,9 @@ export function drawRun(ctx, night, fx) {
   drawGarden(ctx, { tall: 95, clock: night.time, bloom: 0.9 });
   drawBounds(ctx);
   drawMothLight(ctx, night);
+  // Words lie under the lamp and every danger, warning and gift, so they never hide one.
+  drawYou(ctx, night, fx);
+  drawNext(ctx, night, fx);
   drawLamp(ctx, { ...LAMP, clock: night.time * (0.6 + heat * 0.35), rings: 1, glow: 0.2, dim: true });
   drawFlight(ctx, night, fx);
   if (fx.flash > 0) {
@@ -60,6 +64,33 @@ function drawMothLight(ctx, night) {
   ctx.beginPath();
   ctx.arc(x, y, wide, 0, TAU);
   ctx.fill();
+}
+
+const YOU = { words: 'YOU', size: 42, top: 170, bottom: 700, left: 62, right: 1218 };
+/** Half the width a payoff may take up, and the room left above and below it. */
+const PAYOFF = { half: 112, spare: 8 };
+
+/** Where "YOU" goes, by the middle and the top of its letters: under the moth, or over it when there is
+ *  no room below, or nowhere (null) when a payoff, the countdown or the edge of the sky is in the way. */
+export function placeYou(night, fx) {
+  const span = wingReach(wingStage(night.skims));
+  const half = wordWidth(YOU.words, YOU.size) / 2;
+  const x = Math.min(YOU.right, Math.max(YOU.left, night.moth.x));
+  const taken = fx.numbers.map(numberBox).map((box) => ({ ...box, half: PAYOFF.half }));
+  const plate = placeNext(night, fx);
+  if (plate) taken.push(plate);
+  const isFree = (top) => top >= YOU.top && top + YOU.size <= YOU.bottom && taken.every((box) => Math.abs(box.x - x) >= half + box.half
+    || box.top >= top + YOU.size + PAYOFF.spare || box.bottom <= top - PAYOFF.spare);
+  const top = [night.moth.y + span + 12, night.moth.y - span - 12 - YOU.size].find(isFree);
+  return top === undefined ? null : { x, top };
+}
+
+/** Names the player, in the moth's own cyan. */
+export function drawYou(ctx, night, fx) {
+  const place = placeYou(night, fx);
+  if (!place) return;
+  writeWord(ctx, YOU.words, place.x, place.top, YOU.size, { align: 'center', color: '#0a0418', weight: 0.5, glow: 0 });
+  writeWord(ctx, YOU.words, place.x, place.top, YOU.size, { align: 'center', color: '#8ff4ff', weight: 0.21, glow: 0 });
 }
 
 /** The circle the wings reach, which is also the nova's gauge: it lights clockwise as skims charge it. */

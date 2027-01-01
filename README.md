@@ -1,8 +1,8 @@
-# NOVA MOTH
-
 [![make.fun · u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31](https://make.fun/badge/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31.svg)](https://make.fun/bounty/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31?utm_source=github&utm_medium=readme&utm_campaign=u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31)
 [![rank](https://make.fun/badge/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31/djambebetta/nova-moth-neon-arcade/rank.svg)](https://make.fun/bounty/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31)
 [![reward](https://make.fun/badge/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31/djambebetta/nova-moth-neon-arcade/reward.svg)](https://make.fun/bounty/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31?utm_source=github&utm_medium=readme&utm_campaign=u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31)
+
+# NOVA MOTH
 
 A 60-second neon arcade game. You are a moth, the lamp is furious, and the safest place in the sky pays nothing.
 
@@ -28,7 +28,7 @@ node serve.ts        # then http://localhost:8080
 | P or Esc | Pause |
 | M | Sound on or off |
 
-One colour, one meaning: cyan and white is you, red hurts, yellow is points, green is there to pick up. Dashed lines are warnings; solid red burns. The white fur in the middle of the moth is the part that can be hit. The thin circle round it is how far your wings reach, and it lights up clockwise as the nova charges.
+One colour, one meaning: cyan and white is you, red hurts, yellow is points, green is there to pick up. Dashed lines are warnings; solid red burns. The red plate under the clock counts down to the next danger. The white fur in the middle of the moth is the part that can be hit. The thin circle round it is how far your wings reach, and it lights up clockwise as the nova charges.
 
 ## The sixty seconds
 
